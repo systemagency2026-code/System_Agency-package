@@ -2641,6 +2641,59 @@ function descargarReporteOperativoPNG() {
 let liqGuardadaActual=false;
 let liqGuias = [{id:1, numero:'', peso:'', transportista:'', entrega:'', estado:'Acta pendiente', condicion:'Contado', cortes:[]}];
 let liqSiguienteId=2, liqCatalogo=[], liqAgencias=new Map(), liqFilas=[], liqResumen=[], liqCargado=false, liqValido=false, liqTotales={};
+ let liqControlPesos=new Map(), liqControlSolicitud=0;
+ function liqCortesFiltrados(){
+   const modalidad=$('liq-filtro-modalidad')?.value||'todos';
+   const corte=($('liq-filtro-corte')?.value||'').trim().toLowerCase();
+   return liqCatalogo.filter(c=>(modalidad==='todos'||repModalidad(c.tipo_envio)===modalidad)&&String(c.numero_corte||'').toLowerCase().includes(corte));
+ }
+ function liqControlResumen(){
+   const cortes=liqCortesFiltrados(), ids=new Set(cortes.map(c=>String(c.id)));
+   const elegidos=new Set(liqGuias.flatMap(g=>g.cortes).filter(id=>ids.has(String(id))));
+   const suma=lista=>[...lista].reduce((n,id)=>n+(liqControlPesos.get(String(id))?.peso||0),0);
+   const pesoFiltrado=suma(ids), pesoSeleccionado=suma(elegidos);
+   $('liq-control-cortes').textContent=String(cortes.length);
+   $('liq-control-filtrado').textContent=liqN(pesoFiltrado)+' lbs';
+   $('liq-control-seleccionado').textContent=liqN(pesoSeleccionado)+' lbs';
+   $('liq-control-pendiente').textContent=liqN(Math.max(0,pesoFiltrado-pesoSeleccionado))+' lbs';
+ }
+ async function liqControlActualizar(){
+   const solicitud=++liqControlSolicitud, cortes=liqCortesFiltrados();
+   $('liq-control-estado').textContent='Consultando pesos de los cortes filtrados...';
+   const ids=cortes.map(c=>String(c.id));
+   const faltantes=ids.filter(id=>!liqControlPesos.has(id));
+   try{
+     for(let k=0;k<faltantes.length;k+=50){
+       const grupo=faltantes.slice(k,k+50), totales=new Map(grupo.map(id=>[id,{peso:0,paquetes:0}]));
+       for(let off=0;;off+=1000){
+         const {data,error}=await supabase.from('paquetes_bultos').select('corte_id,peso_lbs').in('corte_id',grupo).range(off,off+999);
+         if(error)throw error;
+         for(const p of data||[]){
+           const item=totales.get(String(p.corte_id)), n=Number(p.peso_lbs);
+           if(!item)continue;
+           if(p.peso_lbs===null||p.peso_lbs===''||!Number.isFinite(n)||n<0)throw Error('Se encontraron pesos inválidos en paquetes.');
+           item.peso+=n;item.paquetes++;
+         }
+         if(!data||data.length<1000)break;
+         if(off>=99000)throw Error('Demasiados paquetes para consultar.');
+       }
+       if(solicitud!==liqControlSolicitud)return;
+       for(const [id,total] of totales)liqControlPesos.set(id,total);
+     }
+     if(solicitud!==liqControlSolicitud)return;
+     liqControlResumen();
+     $('liq-control-estado').textContent='Resumen de pesos BioMax listo. Los importes de la transportista se ingresan como siempre.';
+   }catch(e){
+     if(solicitud!==liqControlSolicitud)return;
+     ['liq-control-filtrado','liq-control-seleccionado','liq-control-pendiente'].forEach(id=>$(id).textContent='—');
+     $('liq-control-estado').textContent='No se pudieron consultar los pesos: '+e.message;
+   }
+ }
+ function liqControlFiltrar(){
+   const permitidos=new Set(liqCortesFiltrados().map(c=>String(c.id)));
+   for(const g of liqGuias)g.cortes=g.cortes.filter(id=>permitidos.has(String(id)));
+   liqInvalidar();liqPintar();liqControlResumen();liqControlActualizar();
+ }
 const liqN=(n)=>Number(n).toFixed(2);
 const liqUSD=(n)=>'$'+liqN(n);
 function liqInvalidar(){liqGuardadaActual=false;liqValido=false;if($('liq-guardar'))$('liq-guardar').disabled=true;$('liq-resultados').hidden=true;$('liq-aprobar').checked=false;['liq-pdf','liq-png','liq-csv'].forEach(id=>$(id).disabled=true);}
@@ -2659,7 +2712,7 @@ function liqPintar(){
       <div class="form-field"><label class="form-label">Estado</label><input class="form-input" data-liq-id="${g.id}" data-liq-campo="estado" value="${repTexto(g.estado||'')}" /></div>
       <div class="form-field"><label class="form-label">Condición</label><input class="form-input" data-liq-id="${g.id}" data-liq-campo="condicion" value="${repTexto(g.condicion||'')}" /></div>
     </div>
-    <div class="form-field" style="margin-top:12px"><label class="form-label">Cortes incluidos en esta guía (Ctrl o Cmd para seleccionar varios)</label><select class="form-input" multiple size="${Math.min(7,Math.max(3,liqCatalogo.length))}" data-liq-id="${g.id}" data-liq-campo="cortes" style="min-height:110px">${liqOpciones(liqCatalogo)}</select></div>
+    <div class="form-field" style="margin-top:12px"><label class="form-label">Cortes incluidos en esta guía (Ctrl o Cmd para seleccionar varios)</label><select class="form-input" multiple size="${Math.min(7,Math.max(3,liqCortesFiltrados().length))}" data-liq-id="${g.id}" data-liq-campo="cortes" style="min-height:110px">${liqOpciones(liqCortesFiltrados())}</select></div>
     <p class="card-desc" style="margin-top:6px">Un corte solo puede asignarse a una guía en esta versión de prueba.</p>
   </div>`).join('');
   cont.querySelectorAll('select[data-liq-campo="cortes"]').forEach(sel=>{const g=liqGuias.find(g=>String(g.id)===sel.dataset.liqId);[...sel.options].forEach(o=>o.selected=g.cortes.includes(o.value));});
@@ -2671,7 +2724,7 @@ async function prepararLiquidacion(){
     const [cortes,agencias]=await Promise.all([repLeerTodo('cortes_contenedores','id,agencia_id,tipo_envio,numero_corte'),repLeerTodo('agencias','id,nombre,tarifa_aereo,tarifa_maritimo,tarifa_ultra,agencia_maestra')]);
     liqAgencias=new Map(agencias.map(a=>[String(a.id),a]));
     liqCatalogo=cortes.sort((a,b)=>String(b.numero_corte||'').localeCompare(String(a.numero_corte||'')));
-    liqCargado=true;liqPintar();liqPintarMaestras();$('liq-estado').textContent=`${cortes.length} cortes disponibles. Ingresá una guía y seleccioná sus cortes.`;
+    liqCargado=true;liqPintar();liqPintarMaestras();liqControlActualizar();$('liq-estado').textContent=`${cortes.length} cortes disponibles. Ingresá una guía y seleccioná sus cortes.`;
   }catch(e){$('liq-estado').textContent='No se pudieron cargar los cortes: '+e.message;}
 }
 function liqPintarMaestras(){
@@ -2681,9 +2734,11 @@ function liqPintarMaestras(){
 async function liqGuardarMaestra(e){const sel=e.target.closest('[data-maestra-id]');if(!sel)return;const a=liqAgencias.get(sel.dataset.maestraId);if(!a)return;const anterior=a.agencia_maestra;sel.disabled=true;const {error}=await supabase.from('agencias').update({agencia_maestra:sel.value||null}).eq('id',a.id);sel.disabled=false;if(error){sel.value=anterior||'';alert('No se pudo guardar la agencia maestra: '+error.message);return;}a.agencia_maestra=sel.value||null;liqInvalidar();$('liq-estado').textContent='Asignación guardada en Supabase. Volvé a calcular la liquidación para aplicar los cambios.';}
 function setupLiquidacion(){
   $('liq-config-maestras')?.addEventListener('change',liqGuardarMaestra);
-  $('liq-agregar')?.addEventListener('click',()=>{liqGuias.push({id:liqSiguienteId++,numero:'',peso:'',transportista:'',entrega:'',estado:'Acta pendiente',condicion:'Contado',cortes:[]});liqInvalidar();liqPintar();});
-  $('liq-guias')?.addEventListener('click',e=>{const b=e.target.closest('[data-liq-quitar]');if(!b)return;liqGuias=liqGuias.filter(g=>String(g.id)!==b.dataset.liqQuitar);liqInvalidar();liqPintar();});
-  const cambiar=e=>{const el=e.target;if(!el.dataset.liqCampo)return;const g=liqGuias.find(g=>String(g.id)===el.dataset.liqId);if(!g)return;g[el.dataset.liqCampo]=el.dataset.liqCampo==='cortes'?[...el.selectedOptions].map(o=>o.value):el.value;liqInvalidar();};
+  $('liq-filtro-modalidad')?.addEventListener('change',liqControlFiltrar);
+  $('liq-filtro-corte')?.addEventListener('input',liqControlFiltrar);
+  $('liq-agregar')?.addEventListener('click',()=>{liqGuias.push({id:liqSiguienteId++,numero:'',peso:'',transportista:'',entrega:'',estado:'Acta pendiente',condicion:'Contado',cortes:[]});liqInvalidar();liqPintar();liqControlResumen();});
+  $('liq-guias')?.addEventListener('click',e=>{const b=e.target.closest('[data-liq-quitar]');if(!b)return;liqGuias=liqGuias.filter(g=>String(g.id)!==b.dataset.liqQuitar);liqInvalidar();liqPintar();liqControlResumen();});
+  const cambiar=e=>{const el=e.target;if(!el.dataset.liqCampo)return;const g=liqGuias.find(g=>String(g.id)===el.dataset.liqId);if(!g)return;g[el.dataset.liqCampo]=el.dataset.liqCampo==='cortes'?[...el.selectedOptions].map(o=>o.value):el.value;liqInvalidar();liqControlResumen();};
   $('liq-guias')?.addEventListener('input',cambiar);$('liq-guias')?.addEventListener('change',cambiar);
   $('liq-generar')?.addEventListener('click',liqCalcular);
   $('liq-aprobar')?.addEventListener('change',()=>{const ok=liqValido&&$('liq-aprobar').checked;['liq-pdf','liq-png','liq-csv','liq-guardar'].forEach(id=>$(id).disabled=!ok);$('liq-aviso').textContent=ok?'Vista previa autorizada. Solo se archivará si presionás Guardar liquidación.':'Autorizá la vista previa para exportar o guardar. No se guarda automáticamente.';});

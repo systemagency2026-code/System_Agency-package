@@ -1633,6 +1633,21 @@
           <h3 class="card-title">Liquidación de carga por guías y cortes</h3>
           <p class="card-desc">Agregá guías, ingresá el peso del transportista y asigná uno o varios cortes a cada guía. El peso adicional se distribuye proporcionalmente por agencia, previa autorización.</p>
           <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Configurar agencia maestra (BIO / MML)</summary><p class="card-desc">Asignación permanente en Supabase. Requiere que el administrador haya aplicado la migración de base de datos.</p><div id="liq-config-maestras" style="max-height:330px;overflow:auto;padding:10px"></div></details>
+          <div class="stat-card" style="border:1px solid #cbd5e1;padding:14px;margin-top:14px">
+            <h4 style="margin:0 0 10px">Control previo de cortes y pesos BioMax</h4>
+            <div class="form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+              <div class="form-field"><label class="form-label" for="liq-filtro-modalidad">Modalidad</label><select class="form-input" id="liq-filtro-modalidad"><option value="todos">Ambos (Aéreo y Marítimo)</option><option value="aereo">Aéreo</option><option value="mar">Marítimo</option></select></div>
+              <div class="form-field"><label class="form-label" for="liq-filtro-corte">Corte / referencia</label><input class="form-input" id="liq-filtro-corte" type="text" placeholder="Ej. 1130" autocomplete="off"></div>
+            </div>
+            <p class="card-desc" style="margin:9px 0">Los filtros limitan los cortes que podés seleccionar en las guías. No modifican el formato de exportación.</p>
+            <div class="grid-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
+              <div><small>Cortes encontrados</small><div class="value" id="liq-control-cortes">—</div></div>
+              <div><small>Peso filtrado BioMax</small><div class="value" id="liq-control-filtrado">—</div></div>
+              <div><small>Peso seleccionado BioMax</small><div class="value" id="liq-control-seleccionado">—</div></div>
+              <div><small>Pendiente de seleccionar</small><div class="value" id="liq-control-pendiente">—</div></div>
+            </div>
+            <p class="card-desc" id="liq-control-estado" role="status" aria-live="polite">Cargando información...</p>
+          </div>
           <div id="liq-guias" style="display:grid;gap:12px;margin-top:16px"></div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
             <button id="liq-agregar" type="button" class="btn-secondary">+ Agregar guía</button>
