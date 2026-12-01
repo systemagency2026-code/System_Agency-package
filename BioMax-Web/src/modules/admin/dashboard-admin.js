@@ -1493,8 +1493,11 @@ function setupFormBultos() {
     sugerirCostoBulto();
   });
 
+  let guardandoBulto = false;
   $("form-agregar-bulto")?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    // Impide dos envíos simultáneos, incluso al pulsar Enter repetidamente.
+    if (guardandoBulto) return;
 
     const corteId = $("mg-corte-id")?.value;
     const agenciaId = $("mg-agencia-id")?.value;
@@ -1502,38 +1505,39 @@ function setupFormBultos() {
     const tracking = $("bulto-tracking")?.value.trim();
     const peso = parseFloat($("bulto-peso")?.value) || 0;
     let costo = parseFloat($("bulto-costo")?.value);
-    const tarifa =
-      parseFloat($("mg-tarifa-valor")?.value) || tarifaActualBultos || 0;
+    const tarifa = parseFloat($("mg-tarifa-valor")?.value) || tarifaActualBultos || 0;
 
     if (!clienteNombre || !tracking) {
-      await mostrarAlerta(
-        "Atención",
-        "Selecciona un cliente e ingresa el tracking.",
-      );
+      await mostrarAlerta("Atención", "Selecciona un cliente e ingresa el tracking.");
       return;
     }
     if (peso <= 0) {
       await mostrarAlerta("Atención", "Ingresa un peso válido en libras.");
       return;
     }
-
     if (!Number.isFinite(costo) || costo < 0) {
       costo = peso * tarifa;
       if ($("bulto-costo")) $("bulto-costo").value = costo.toFixed(2);
     }
 
-    let fotoBase64 = null;
-    const fileInput = $("bulto-foto-input");
-    if (fileInput?.files?.[0]) {
-      try {
-        fotoBase64 = await toBase64(fileInput.files[0]);
-      } catch (err) {
-        console.error("Error convirtiendo foto:", err);
-      }
+    guardandoBulto = true;
+    const botonGuardar = $("guardar-bulto-btn");
+    if (botonGuardar) {
+      botonGuardar.disabled = true;
+      botonGuardar.textContent = "Guardando bulto...";
     }
+    try {
+      let fotoBase64 = null;
+      const fileInput = $("bulto-foto-input");
+      if (fileInput?.files?.[0]) {
+        try {
+          fotoBase64 = await toBase64(fileInput.files[0]);
+        } catch (err) {
+          console.error("Error convirtiendo foto:", err);
+        }
+      }
 
-    const { error } = await supabase.from("paquetes_bultos").insert([
-      {
+      const { error } = await supabase.from("paquetes_bultos").insert([{
         corte_id: parseInt(corteId, 10) || corteId,
         agencia_id: agenciaId || null,
         cliente_nombre: clienteNombre,
@@ -1542,31 +1546,39 @@ function setupFormBultos() {
         costo,
         foto_url: fotoBase64,
         estado: "Pendiente",
-      },
-    ]);
+      }]);
 
-    if (error) {
-      await mostrarAlerta(
-        "Error",
-        "Error al guardar el bulto: " + error.message,
-      );
-      return;
+      if (error) {
+        await mostrarAlerta("Error", "Error al guardar el bulto: " + error.message);
+        return;
+      }
+
+      // Confirmar primero: el registro ya fue aceptado por Supabase.
+      // No depender de las consultas de actualización para mostrar el éxito.
+      $("form-agregar-bulto")?.reset();
+      if ($("bulto-foto-filename")) $("bulto-foto-filename").textContent = "Ningún archivo seleccionado";
+      if ($("mg-tarifa-valor")) $("mg-tarifa-valor").value = String(tarifa);
+      await mostrarAlerta("¡Bulto guardado exitosamente!", "El bulto fue registrado correctamente en el contenedor.");
+
+      // Actualizar la información visible después de aceptar el mensaje.
+      try {
+        await recalcularCostoTotalCorte(corteId);
+        await cargarBultosDelCorte(corteId);
+        await cargarCortesGlobalesAdmin();
+        await cargarDashboardResumen();
+      } catch (actualizacionError) {
+        console.error("Bulto guardado; error al actualizar la vista:", actualizacionError);
+      }
+    } catch (err) {
+      console.error("Error registrando bulto:", err);
+      await mostrarAlerta("Error", "No se pudo confirmar el guardado del bulto. Revisá el listado antes de intentar nuevamente.");
+    } finally {
+      guardandoBulto = false;
+      if (botonGuardar) {
+        botonGuardar.disabled = false;
+        botonGuardar.textContent = "Guardar bulto en el contenedor";
+      }
     }
-
-    $("form-agregar-bulto")?.reset();
-    if ($("bulto-foto-filename")) {
-      $("bulto-foto-filename").textContent = "Ningún archivo seleccionado";
-    }
-    if ($("mg-tarifa-valor")) $("mg-tarifa-valor").value = String(tarifa);
-
-    await recalcularCostoTotalCorte(corteId);
-    await cargarBultosDelCorte(corteId);
-    await cargarCortesGlobalesAdmin();
-    await cargarDashboardResumen();
-    await mostrarAlerta(
-      "Éxito",
-      `Bulto guardado. Costo: ${formatMoney(costo)}`,
-    );
   });
 }
 
