@@ -1384,7 +1384,7 @@
             </p>
           </div>
 
-          <section class="subpanel" aria-labelledby="bulto-form-title">
+          <details class="mg-form-details" open><summary>Agregar nuevo bulto <span class="mg-summary-hint">— ocultar / mostrar formulario</span></summary><section class="subpanel" aria-labelledby="bulto-form-title">
             <h4 class="subpanel__title" id="bulto-form-title">
               Agregar nuevo bulto
             </h4>
@@ -1500,12 +1500,13 @@
                 </button>
               </div>
             </form>
-          </section>
+          </section></details>
 
           <section aria-labelledby="bultos-list-title">
-            <h4 class="subpanel__title" id="bultos-list-title">
-              Bultos registrados
-            </h4>
+            <div class="mg-list-heading">
+              <h4 class="subpanel__title" id="bultos-list-title">Bultos registrados</h4>
+              <div class="mg-export-actions"><button type="button" class="btn-secondary btn-sm" id="mg-exportar-csv" hidden>Descargar CSV</button><button type="button" class="btn-secondary btn-sm" id="mg-exportar-png" hidden>Descargar PNG</button></div>
+            </div>
             <div class="table-responsive table-responsive--scroll">
               <table class="data-table">
                 <thead>

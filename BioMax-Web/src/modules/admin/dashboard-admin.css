@@ -1662,3 +1662,56 @@ textarea.form-input {
     font-size: 10px !important; padding: 5px !important; white-space: nowrap !important;
   }
 }
+
+/* Gestión de bultos: más filas visibles y exportación CSV */
+@media (min-width: 700px) {
+  #modal-gestionar-bultos .modal-card--xl {
+    max-width: min(1120px, 96vw);
+    width: 96vw;
+    padding: 16px 20px;
+  }
+}
+#modal-gestionar-bultos .modal-card {
+  max-height: 96dvh;
+}
+#modal-gestionar-bultos .mg-form-details > summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-surface, #fff);
+  border: 1px solid var(--color-border, #ddd);
+  margin-bottom: 8px;
+}
+#modal-gestionar-bultos .mg-summary-hint {
+  font-weight: 400;
+  font-size: 12px;
+  opacity: .7;
+}
+#modal-gestionar-bultos .mg-form-details > .subpanel {
+  margin-top: 0;
+  padding: 12px;
+}
+#modal-gestionar-bultos .mg-list-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 8px;
+}
+#modal-gestionar-bultos .mg-list-heading h4 { margin: 0; }
+#modal-gestionar-bultos .table-responsive--scroll {
+  max-height: 58dvh;
+  overflow-y: auto;
+}
+#modal-gestionar-bultos .data-table th,
+#modal-gestionar-bultos .data-table td {
+  padding: 7px 9px;
+  vertical-align: middle;
+}
+#modal-gestionar-bultos .data-table .thumb img {
+  max-height: 38px;
+  max-width: 38px;
+}
+
+#modal-gestionar-bultos .mg-export-actions {display:flex; gap:8px; flex-wrap:wrap;}

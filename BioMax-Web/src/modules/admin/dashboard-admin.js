@@ -54,6 +54,7 @@ let vistaSeleccionadaAnterior = "global";
 let cortesCache = [];
 let corteActualBultos = null;
 let tarifaActualBultos = 0;
+let bultosActualesExportacion = [];
 let chartIngresos = null;
 let solicitudesSucursalCache = [];
 
@@ -1407,6 +1408,10 @@ async function abrirModalGestionBultos(corte) {
   if ($("mg-tarifa-lb"))
     $("mg-tarifa-lb").textContent = `${formatMoney(tarifa)} / lb`;
 
+  const exportar = $("mg-exportar-csv");
+  if (exportar) exportar.hidden = rolUsuario !== "admin";
+  const png = $("mg-exportar-png");
+  if (png) png.hidden = rolUsuario !== "admin";
   await cargarClientesDeAgenciaEnSelect(corte.agencia_id);
   await cargarBultosDelCorte(corte.id);
   openModal("modal-gestionar-bultos");
@@ -1533,6 +1538,8 @@ function setupRegistroClienteDesdeBultos() {
 
 function setupFormBultos() {
   setupRegistroClienteDesdeBultos();
+  $("mg-exportar-csv")?.addEventListener("click", descargarBultosContenedorCSV);
+  $("mg-exportar-png")?.addEventListener("click", descargarBultosContenedorPNG);
   $("bulto-foto-input")?.addEventListener("change", (e) => {
     const file = e.target.files?.[0];
     const textSpan = $("bulto-foto-filename");
@@ -1633,6 +1640,124 @@ function setupFormBultos() {
   });
 }
 
+// El PNG se genera solo al solicitarlo. No sube archivos ni escribe en Supabase.
+function imagenMiniaturaPNG(url) {
+  return new Promise(resolve => {
+    if (!url) return resolve(null);
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    const timeout = setTimeout(() => resolve(null), 5000);
+    img.onload = () => { clearTimeout(timeout); resolve(img); };
+    img.onerror = () => { clearTimeout(timeout); resolve(null); };
+    img.src = url;
+  });
+}
+
+async function descargarBultosContenedorPNG() {
+  if (rolUsuario !== "admin" || !corteActualBultos || !bultosActualesExportacion.length) return;
+  const btn = $("mg-exportar-png");
+  if (btn?.disabled) return;
+  if (btn) { btn.disabled = true; btn.textContent = "Generando PNG…"; }
+  try {
+    const corte = corteActualBultos;
+    const agencia = agenciasCache.find(a => String(a.id) === String(corte.agencia_id));
+    const nombre = agencia?.nombre || "Agencia";
+    const numero = String(corte.numero_corte || "corte");
+    const registros = [...bultosActualesExportacion];
+    const totalLbs = registros.reduce((s,b) => s + (Number(b.peso_lbs) || 0),0);
+    const totalCosto = registros.reduce((s,b) => s + (Number(b.costo) || 0),0);
+    const tarifa = Number($("mg-tarifa-valor")?.value) || tarifaActualBultos || 0;
+    const porPagina = 12;
+    const paginas = Math.ceil(registros.length / porPagina);
+    const seguro = s => String(s || "").replace(/[^a-zA-Z0-9_-]+/g,"_");
+    const esperar = ms => new Promise(r => setTimeout(r,ms));
+    for (let pagina = 0; pagina < paginas; pagina++) {
+      const parte = registros.slice(pagina * porPagina, (pagina + 1) * porPagina);
+      const canvas = document.createElement("canvas");
+      canvas.width = 1120;
+      canvas.height = 230 + parte.length * 66 + 92;
+      const c = canvas.getContext("2d");
+      c.fillStyle = "#fff"; c.fillRect(0,0,canvas.width,canvas.height);
+      c.fillStyle = "#13233e"; c.fillRect(0,0,1120,118);
+      c.fillStyle = "#fff"; c.font = "bold 28px Arial";
+      c.fillText("BioMax Logistics · Reporte de bultos",30,43);
+      c.font = "17px Arial";
+      c.fillText(`${nombre} · ${corte.tipo_envio || ""} · Corte ${numero}`,30,75);
+      c.fillText(`Fecha: ${corte.fecha_corte || "—"} · Página ${pagina+1} de ${paginas}`,30,100);
+      const columnas = [["FOTO",30],["TRACKING",110],["CLIENTE",300],["PESO (LB)",690],["TARIFA",825],["COSTO",965]];
+      c.fillStyle = "#eaf0f8"; c.fillRect(20,132,1080,42);
+      c.fillStyle = "#22344e"; c.font = "bold 15px Arial";
+      columnas.forEach(([t,x]) => c.fillText(t,x,159));
+      const fotos = await Promise.all(parte.map(b => imagenMiniaturaPNG(b.foto_url)));
+      parte.forEach((b,i) => {
+        const y = 174+i*66;
+        if (i%2===0) {c.fillStyle="#f6f8fc";c.fillRect(20,y,1080,66);}
+        c.strokeStyle="#e2e7ee";c.beginPath();c.moveTo(20,y+66);c.lineTo(1100,y+66);c.stroke();
+        const img = fotos[i];
+        if (img) {
+          try {
+            const scale = Math.min(54/img.width,54/img.height);
+            const w = img.width*scale,h=img.height*scale;
+            c.drawImage(img,33+(54-w)/2,y+6+(54-h)/2,w,h);
+          } catch (_) {c.fillStyle="#8b95a4";c.font="12px Arial";c.fillText("Sin foto",30,y+36);}
+        } else {c.fillStyle="#8b95a4";c.font="12px Arial";c.fillText("Sin foto",30,y+36);}
+        c.fillStyle="#1c2a3d";c.font="16px Arial";
+        const cortar=(v,n)=>{const t=String(v||"—");return t.length>n?t.slice(0,n-1)+"…":t;};
+        c.fillText(cortar(b.tracking,19),110,y+38);
+        c.fillText(cortar(b.cliente_nombre,37),300,y+38);
+        c.fillText(Number(b.peso_lbs||0).toFixed(2),690,y+38);
+        c.fillText(`$${tarifa.toFixed(2)}`,825,y+38);
+        c.fillText(`$${Number(b.costo||0).toFixed(2)}`,965,y+38);
+      });
+      const pie = 192+parte.length*66;
+      c.fillStyle="#13233e";c.font="bold 18px Arial";
+      c.fillText(`TOTAL DEL CORTE: ${registros.length} bultos · ${totalLbs.toFixed(2)} lb · $${totalCosto.toFixed(2)}`,30,pie+26);
+      c.font="13px Arial";c.fillStyle="#687589";
+      c.fillText("Reporte informativo generado desde BioMax Logistics",30,pie+55);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve,"image/png"));
+      if (!blob) throw new Error("No se pudo crear la imagen PNG.");
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href=url;a.download=`BioMax_${seguro(nombre)}_${seguro(numero)}_${pagina+1}de${paginas}.png`;
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),10000);
+      if (pagina+1<paginas) await esperar(400);
+    }
+  } catch(e) {
+    await mostrarAlerta("Error al exportar",e.message || "No se pudo generar el PNG.");
+  } finally {
+    if (btn) {btn.disabled=false;btn.textContent="Descargar PNG";}
+  }
+}
+
+function descargarBultosContenedorCSV() {
+  if (rolUsuario !== "admin" || !corteActualBultos || !bultosActualesExportacion.length) return;
+  const corte = corteActualBultos;
+  const agencia = agenciasCache.find(a => String(a.id) === String(corte.agencia_id));
+  const tarifa = Number($("mg-tarifa-valor")?.value) || tarifaActualBultos || 0;
+  const filas = [
+    ["Agencia", "Modalidad", "Corte", "Fecha de corte", "Tracking", "Cliente", "Peso (lb)", "Tarifa (USD/lb)", "Costo (USD)", "Estado"],
+    ...bultosActualesExportacion.map(b => [
+      agencia?.nombre || "", corte.tipo_envio || "", corte.numero_corte || "",
+      corte.fecha_corte || "", b.tracking || "", b.cliente_nombre || "",
+      Number(b.peso_lbs || 0).toFixed(2), Number(tarifa).toFixed(2),
+      Number(b.costo || 0).toFixed(2), b.estado || ""
+    ])
+  ];
+  const csv = "\uFEFF" + filas.map(f => f.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  const nombre = String(agencia?.nombre || "Agencia").replace(/[^a-zA-Z0-9_-]+/g, "_");
+  const numero = String(corte.numero_corte || "corte").replace(/[^a-zA-Z0-9_-]+/g, "_");
+  a.download = `BioMax_Bultos_${nombre}_${numero}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 async function cargarBultosDelCorte(corteId) {
   const tbody = $("tabla-gestion-bultos-body");
   if (!tbody) return;
@@ -1644,6 +1769,11 @@ async function cargarBultosDelCorte(corteId) {
 
   const tarifa =
     parseFloat($("mg-tarifa-valor")?.value) || tarifaActualBultos || 0;
+  bultosActualesExportacion = error ? [] : (bultos || []);
+  const botonExportar = $("mg-exportar-csv");
+  if (botonExportar) botonExportar.disabled = !!error || !bultosActualesExportacion.length;
+  const botonPNG = $("mg-exportar-png");
+  if (botonPNG) botonPNG.disabled = !!error || !bultosActualesExportacion.length;
 
   if (error || !bultos || bultos.length === 0) {
     tbody.innerHTML = `<tr class="empty-row"><td colspan="7">No hay bultos registrados en este contenedor.</td></tr>`;
