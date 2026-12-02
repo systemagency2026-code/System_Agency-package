@@ -1178,7 +1178,10 @@ async function cargarCortesGlobalesAdmin() {
         ${c.codigo_ref ? `<br><small class="cell-muted">#${escapeHtml(c.codigo_ref)}</small>` : ""}
         <br><button type="button" class="btn-secondary btn-sm btn-editar-numero-corte" data-id="${escapeHtml(String(c.id))}" style="margin-top:6px">Editar corte / referencia</button>
       </td>
-      <td>${escapeHtml(fechaCorteTexto(c))}</td>
+      <td>
+        ${escapeHtml(fechaCorteTexto(c))}
+        <br><button type="button" class="btn-secondary btn-sm btn-editar-fecha-corte" data-id="${escapeHtml(String(c.id))}" style="margin-top:6px">Editar fecha</button>
+      </td>
       <td><strong>${st.n}</strong></td>
       <td>${st.lbs.toFixed(2)} lb</td>
       <td><strong>${formatMoney(c.costo_total)}</strong></td>
@@ -1228,6 +1231,54 @@ async function cargarCortesGlobalesAdmin() {
         corte.numero_corte = nuevo;
         await cargarCortesGlobalesAdmin();
         await mostrarAlerta("Actualizado", `Corte / referencia corregido de ${anterior || "(vacío)"} a ${nuevo}.`);
+      } catch (err) {
+        await mostrarAlerta("No se pudo actualizar", err.message || String(err));
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  });
+
+  // Permitir corregir la fecha de corte sin alterar bultos ni otros datos.
+  tbody.querySelectorAll(".btn-editar-fecha-corte").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.dataset.id;
+      const corte = cortesCache.find((c) => String(c.id) === String(id));
+      if (!corte || !["admin", "operador"].includes(rolUsuario)) return;
+      const anterior = fechaCorteKey(corte) || "";
+      const entrada = window.prompt("Corregir fecha de corte (DD/MM/AAAA):", anterior ? `${anterior.slice(8,10)}/${anterior.slice(5,7)}/${anterior.slice(0,4)}` : "");
+      if (entrada === null) return;
+      const valor = entrada.trim();
+      const match = valor.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (!match) {
+        await mostrarAlerta("Fecha inválida", "Ingresá la fecha en formato DD/MM/AAAA (por ejemplo, 02/12/2026).");
+        return;
+      }
+      const [, dd, mm, yyyy] = match;
+      const nueva = `${yyyy}-${mm}-${dd}`;
+      const fecha = new Date(`${nueva}T12:00:00`);
+      if (Number.isNaN(fecha.getTime()) || fecha.getFullYear() !== Number(yyyy) || fecha.getMonth() + 1 !== Number(mm) || fecha.getDate() !== Number(dd)) {
+        await mostrarAlerta("Fecha inválida", "La fecha ingresada no existe. Revisá el día y el mes.");
+        return;
+      }
+      if (nueva === anterior) return;
+      const confirmado = await mostrarConfirmacion("Confirmar cambio de fecha", `¿Cambiar la fecha del corte ${corte.numero_corte || ""} de ${fechaCorteTexto(corte)} a ${valor}?`);
+      if (!confirmado) return;
+      btn.disabled = true;
+      try {
+        const { data, error } = await supabase
+          .from("cortes_contenedores")
+          .update({ fecha_corte: nueva })
+          .eq("id", id)
+          .select("id,fecha_corte")
+          .maybeSingle();
+        if (error) throw error;
+        if (!data || String(data.fecha_corte).slice(0, 10) !== nueva) {
+          throw new Error("No se confirmó el cambio de fecha. Revisá los permisos en Supabase.");
+        }
+        corte.fecha_corte = nueva;
+        await cargarCortesGlobalesAdmin();
+        await mostrarAlerta("Fecha actualizada", `La fecha de corte se corrigió a ${valor}.`);
       } catch (err) {
         await mostrarAlerta("No se pudo actualizar", err.message || String(err));
       } finally {
