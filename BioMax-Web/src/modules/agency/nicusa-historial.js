@@ -106,30 +106,43 @@
       }
       detalle.append(dl);
 
-      if (r.foto_ruta) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'btn-secondary';
-        b.textContent = 'Ver fotografía privada';
-
-        b.addEventListener('click', async () => {
-          b.disabled = true;
-          try {
-            const sb = obtenerSupabase();
-            if (!sb) throw new Error('Servicio no disponible');
-            const { data, error } = await sb.storage
-              .from('nicusa-fotos')
-              .createSignedUrl(r.foto_ruta, 60);
-            if (error) throw error;
-            window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
-          } catch (e) {
-            console.error('Error abriendo fotografía:', e);
-            estado.textContent = 'No fue posible abrir la fotografía. Intentá nuevamente.';
-          } finally {
-            b.disabled = false;
-          }
-        });
-        detalle.append(b);
+      // Fotografía principal y anexos: la agencia solo consulta fotos de su propio envío (RLS).
+      const fotosPanel = document.createElement('section');
+      const fotosTitulo = document.createElement('h4');
+      fotosTitulo.textContent = 'Fotografías del envío';
+      const fotosLista = document.createElement('div');
+      fotosLista.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin:8px 0';
+      const fotosEstado = document.createElement('p');
+      fotosEstado.textContent = 'Consultando fotografías…';
+      fotosPanel.append(fotosTitulo, fotosLista, fotosEstado);
+      detalle.append(fotosPanel);
+      const sbFotos = obtenerSupabase();
+      if (sbFotos) {
+        sbFotos.from('nicusa_envios_fotos').select('ruta,agregado_en')
+          .eq('envio_id', r.id).order('agregado_en', {ascending:true})
+          .then(({data,error}) => {
+            if (!fotosPanel.isConnected) return;
+            if (error) { fotosEstado.textContent = 'No se pudieron consultar las fotografías anexas: ' + error.message; return; }
+            const rutas = [...new Set([r.foto_ruta, ...(data || []).map(f => f.ruta)].filter(Boolean))];
+            fotosEstado.textContent = rutas.length + ' fotografía(s) disponible(s).';
+            rutas.forEach((ruta, i) => {
+              const boton = document.createElement('button');
+              boton.type = 'button'; boton.className = 'btn-secondary';
+              boton.textContent = 'Ver fotografía ' + (i + 1);
+              boton.addEventListener('click', async () => {
+                const ventana = window.open('', '_blank');
+                if (!ventana) { fotosEstado.textContent = 'Permití las ventanas emergentes para ver la fotografía.'; return; }
+                boton.disabled = true;
+                try {
+                  const {data: firmada,error: firmaError} = await sbFotos.storage.from('nicusa-fotos').createSignedUrl(ruta, 60);
+                  if (firmaError) throw firmaError;
+                  ventana.location.href = firmada.signedUrl;
+                } catch (e) { ventana.close(); fotosEstado.textContent = 'No se pudo abrir la fotografía: ' + e.message; }
+                finally { boton.disabled = false; }
+              });
+              fotosLista.append(boton);
+            });
+          }).catch(e => { if (fotosPanel.isConnected) fotosEstado.textContent = 'Error consultando fotografías: ' + e.message; });
       }
 
       // Etiqueta 4 × 6: sin tarifas ni costos del transportador.
