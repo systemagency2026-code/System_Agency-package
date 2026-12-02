@@ -1712,6 +1712,9 @@ async function descargarBultosContenedorPNG() {
       const pie = 192+parte.length*66;
       c.fillStyle="#13233e";c.font="bold 18px Arial";
       c.fillText(`TOTAL DEL CORTE: ${registros.length} bultos · ${totalLbs.toFixed(2)} lb · $${totalCosto.toFixed(2)}`,30,pie+26);
+      c.font="bold 14px Arial";c.fillStyle="#46546b";
+      c.fillText("Peso y costos Aprox para Agencia.",650,pie+14);
+      c.fillText("Falta dato de liquidación final de Corte.",650,pie+34);
       c.font="13px Arial";c.fillStyle="#687589";
       c.fillText("Reporte informativo generado desde BioMax Logistics",30,pie+55);
       const blob = await new Promise(resolve => canvas.toBlob(resolve,"image/png"));
