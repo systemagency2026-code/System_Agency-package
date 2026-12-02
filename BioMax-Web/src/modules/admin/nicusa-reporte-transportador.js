@@ -42,7 +42,7 @@
     const heads=cols.map(c=>'<th>'+escape(c)+'</th>').join('');
     const rows=filas.map(f=>'<tr>'+f.values.map(v=>'<td>'+escape(v)+'</td>').join('')+'</tr>').join('');
     const p=filas.reduce((a,f)=>a+f.peso,0),t=filas.reduce((a,f)=>a+f.pago,0);
-    w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Transportador NIC-USA '+escape(fecha)+'</title><style>@page{size:landscape;margin:12mm}body{font:11px Arial,sans-serif}h2{margin-bottom:4px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #777;padding:6px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}th{background:#eee}td:nth-child(5){min-width:200px}</style></head><body><h2>BioMax · Reporte transportador NIC → USA</h2><p>Vuelo: '+escape(fecha)+' · Tarifa: US$'+escape(Number(tarifaTransportador).toFixed(2))+' por libra real</p><table><thead><tr>'+heads+'</tr></thead><tbody>'+rows+'</tbody><tfoot><tr><th colspan="5">TOTAL</th><th>'+p.toFixed(2)+'</th><th>'+money(t)+'</th></tr></tfoot></table></body></html>');
+    w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Transportador NIC-USA '+escape(fecha)+'</title><style>@page{size:landscape;margin:12mm}body{font:11px Arial,sans-serif}h2{margin-bottom:4px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #777;padding:6px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}th{background:#eee}td:nth-child(5){min-width:200px}</style></head><body><h2>BioMax · Reporte transportador NIC → USA</h2><p>Vuelo: '+escape(fecha)+' · Tarifa: US$'+escape(Number(tarifaTransportador).toFixed(2))+' por libra Managua–Miami</p><table><thead><tr>'+heads+'</tr></thead><tbody>'+rows+'</tbody><tfoot><tr><th colspan="5">TOTAL</th><th>'+p.toFixed(2)+'</th><th>'+money(t)+'</th></tr></tfoot></table></body></html>');
     w.document.close();w.focus();w.print();
   }
   // ZIP sin bibliotecas externas: entradas almacenadas sin compresión adicional (JPG/PNG/WebP ya están comprimidos).
@@ -146,6 +146,14 @@
         registros.push(...(data||[]));
         if(!data || data.length<500)break;
       }
+      // Orden A-Z por agencia y luego por destinatario, tanto en pantalla como en CSV,
+      // impresión y recorrido del ZIP de fotografías. No modifica los datos guardados.
+      const compararTexto = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'es', { sensitivity: 'base', numeric: true });
+      registros.sort((a, b) =>
+        compararTexto(agencias.get(a.agencia_id) || 'Agencia sin nombre', agencias.get(b.agencia_id) || 'Agencia sin nombre') ||
+        compararTexto(a.destinatario, b.destinatario) ||
+        compararTexto(a.id, b.id)
+      );
       enviosReporte=registros;
       for(const r of registros){
         const peso=num(r.peso_real_agencia);
