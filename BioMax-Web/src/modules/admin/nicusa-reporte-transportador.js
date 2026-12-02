@@ -86,8 +86,18 @@
         for(const f of data||[]){if(!anexos.has(f.envio_id))anexos.set(f.envio_id,[]);anexos.get(f.envio_id).push(f.ruta);}
       }
       const archivos=[], fallos=[];
+      // Usar el nombre del destinatario; desambiguar nombres repetidos por referencia.
+      const nombreCarpeta = envio => String(envio.destinatario || 'Destinatario sin nombre')
+        .normalize('NFC').replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/g, '').slice(0,90) || 'Destinatario sin nombre';
+      const conteos = new Map();
+      for(const e of enviosReporte){
+        const nombre=nombreCarpeta(e);
+        conteos.set(nombre.toLocaleLowerCase(), (conteos.get(nombre.toLocaleLowerCase())||0)+1);
+      }
       for(let i=0;i<enviosReporte.length;i++){
         const envio=enviosReporte[i], ref=String(envio.id).slice(0,8).toUpperCase();
+        const nombre=nombreCarpeta(envio);
+        const carpeta=conteos.get(nombre.toLocaleLowerCase())>1 ? nombre+' - '+ref : nombre;
         const rutas=[...new Set([envio.foto_ruta,...(anexos.get(envio.id)||[])].filter(Boolean))];
         for(let j=0;j<rutas.length;j++){
           aviso('Descargando fotografías '+(i+1)+'/'+enviosReporte.length+' · '+ref+' · '+(j+1)+'/'+rutas.length);
@@ -95,7 +105,7 @@
             const {data,error}=await sb.storage.from('nicusa-fotos').download(rutas[j]);
             if(error)throw error;
             const ext=(rutas[j].split('.').pop()||'jpg').toLowerCase();
-            archivos.push({nombre:ref+'/Foto_'+String(j+1).padStart(2,'0')+'.'+(/^(jpg|jpeg|png|webp)$/.test(ext)?ext:'jpg'),bytes:new Uint8Array(await data.arrayBuffer())});
+            archivos.push({nombre:carpeta+'/Foto_'+String(j+1).padStart(2,'0')+'.'+(/^(jpg|jpeg|png|webp)$/.test(ext)?ext:'jpg'),bytes:new Uint8Array(await data.arrayBuffer())});
           }catch(e){fallos.push(ref+' foto '+(j+1)+': '+e.message);}
         }
       }
