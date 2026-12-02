@@ -126,10 +126,10 @@
         const explicacionFacturable = minimoAplicado
           ? ' · Se aplica el mínimo de facturación de ' + precio.pesoFacturable.toFixed(2) + ' lbs; el peso redondeado sigue siendo ' + pesoGeneralRedondeado.toFixed(2) + ' lbs.'
           : '';
-        if (target) target.textContent = 'SIMULACIÓN: ' + dinero(precio.importe) +
+        if (target) target.textContent = 'Costo estimado: ' + dinero(precio.importe) +
           ' · Peso real: ' + precio.pesoReal.toFixed(2) + ' lbs · Peso facturable: ' + precio.pesoFacturable.toFixed(2) +
           ' lbs. ' + precio.lineas.map(l => l.concepto + ': ' + dinero(l.importe)).join(' · ') +
-          explicacionFacturable + ' El cobro definitivo se valida en Supabase al registrar.';
+          explicacionFacturable + ' El importe definitivo se confirma al registrar el envío.';
         for (const cat of elegidas) {
           const out = document.getElementById('nicusa-calc-' + cat);
           if (!out) continue;
