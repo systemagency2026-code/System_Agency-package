@@ -1,3 +1,4 @@
+import { setupManifiestoCarga } from "./manifiesto-carga.js";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/+esm";
 import { SUPABASE_CONFIG } from "../../core/js/config.js";
 
@@ -3215,6 +3216,7 @@ async function initAdminDashboard() {
   setupFormBultos();
   setupSolicitudesSucursal();
   setupReportesOperativos();
+  setupManifiestoCarga(supabase);
   setupFiltrosCortes();
   setupLiquidacion();
   if (ctx.rol === "admin") setupGestionClientes();
@@ -3250,3 +3252,37 @@ if (document.readyState === "loading") {
 }
 
 window.refreshAllData = refreshAllData;
+
+// BIO-REP-001: navegación entre reportes sin alterar sus consultas ni exportaciones.
+function setupMenuReportes() {
+  const vista = document.getElementById('view-reportes');
+  if (!vista) return;
+  const menu = document.getElementById('rep-menu');
+  const volver = document.getElementById('rep-volver');
+  const paneles = {
+    manifiesto: document.getElementById('rep-panel-manifiesto'),
+    transportador: document.getElementById('rep-panel-transportador'),
+    paquetes: document.getElementById('rep-panel-paquetes')
+  };
+  function mostrar(nombre) {
+    const valido = Object.prototype.hasOwnProperty.call(paneles, nombre);
+    menu.hidden = valido;
+    volver.hidden = !valido;
+    for (const [clave, panel] of Object.entries(paneles)) {
+      if (panel) panel.hidden = !valido || clave !== nombre;
+    }
+  }
+  vista.querySelectorAll('.rep-menu-opcion').forEach(boton => {
+    boton.addEventListener('click', () => mostrar(boton.dataset.reporte));
+  });
+  document.getElementById('rep-volver-btn')?.addEventListener('click', () => mostrar(null));
+  vista.addEventListener('click', event => {
+    if (event.target.closest('.rep-menu-opcion, #rep-volver-btn')) return;
+  });
+  mostrar(null);
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', setupMenuReportes);
+} else {
+  setupMenuReportes();
+}
