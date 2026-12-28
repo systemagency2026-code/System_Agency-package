@@ -1,3 +1,4 @@
+import { setupManifiestoCarga } from "./manifiesto-carga.js";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/+esm";
 import { SUPABASE_CONFIG } from "../../core/js/config.js";
 
@@ -3215,6 +3216,7 @@ async function initAdminDashboard() {
   setupFormBultos();
   setupSolicitudesSucursal();
   setupReportesOperativos();
+  setupManifiestoCarga(supabase);
   setupFiltrosCortes();
   setupLiquidacion();
   if (ctx.rol === "admin") setupGestionClientes();

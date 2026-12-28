@@ -1830,6 +1830,32 @@
       </section>
 
       <section id="view-reportes" class="dashboard-view" aria-label="Reportes operativos" hidden>
+
+        <article class="stat-card" id="manifest-card" style="margin-bottom:18px">
+          <h3 class="card-title">Manifiesto de Carga · USA → Nicaragua</h3>
+          <p class="card-desc">Conciliación por tracking, con subtotales por agencia y peso. Solo lectura.</p>
+          <div class="form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:14px">
+            <label class="form-field"><span class="form-label">Modalidad</span><select id="mf-modalidad" class="form-input"><option value="aereo">Aéreo</option><option value="mar">Marítimo</option></select></label>
+            <label class="form-field"><span class="form-label">Selección de cortes</span><select id="mf-tipo" class="form-input"><option value="uno">Un corte</option><option value="varios">Varios cortes</option><option value="todos">Acumulado general</option></select></label>
+            <label class="form-field"><span class="form-label">Cortes (Ctrl para varios)</span><select id="mf-cortes" class="form-input" aria-label="Cortes" size="4"></select></label>
+            <label class="form-field"><span class="form-label">Agencias (Ctrl para varias)</span><select id="mf-agencias" class="form-input" multiple size="4" aria-label="Agencias comerciales"></select></label>
+          </div>
+          <label style="display:block;margin-top:12px"><input id="mf-fechas" type="checkbox"> Filtrar por fecha de corte</label>
+          <div id="mf-fechas-panel" style="display:none;gap:12px;flex-wrap:wrap;margin-top:8px">
+            <label class="form-field"><span class="form-label">Desde</span><input id="mf-desde" class="form-input" type="date"></label>
+            <label class="form-field"><span class="form-label">Hasta</span><input id="mf-hasta" class="form-input" type="date"></label>
+          </div>
+          <p class="card-desc">Sin agencias seleccionadas: todas. Los cortes se agrupan por modalidad y número; la fecha es opcional.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
+            <button id="mf-generar" class="btn-primary" type="button">Generar manifiesto</button>
+            <button id="mf-csv" class="btn-secondary" type="button" disabled>CSV</button>
+            <button id="mf-png" class="btn-secondary" type="button" disabled>PNG</button>
+            <button id="mf-pdf" class="btn-secondary" type="button" disabled>Imprimir / PDF</button>
+          </div>
+          <p id="mf-estado" class="card-desc" role="status" aria-live="polite" style="margin-top:12px">Elegí los filtros para consultar.</p>
+          <div id="mf-resultado" style="margin-top:12px"></div>
+        </article>
+
         
 <article class="stat-card" style="margin-bottom:18px">
   <h3 class="card-title">Reporte del transportador · NIC → USA</h3>
