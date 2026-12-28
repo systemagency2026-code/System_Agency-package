@@ -324,8 +324,8 @@
             <article class="stat-card dashboard-chart-card">
               <div class="card-toolbar">
                 <div>
-                  <h3 class="card-title">Ingresos últimos 30 días</h3>
-                  <p class="card-desc">Suma de costo de contenedores por día</p>
+                  <h3 class="card-title">Costos generados por fecha de corte</h3>
+                  <p class="card-desc">No equivale a pagos recibidos</p>
                 </div>
               </div>
               <div class="chart-wrap">
@@ -364,13 +364,13 @@
             <article class="stat-card">
               <div class="card-toolbar">
                 <div>
-                  <h3 class="card-title">Contenedores por estado</h3>
-                  <p class="card-desc">Distribución actual en la red</p>
+                  <h3 class="card-title">Estados logísticos y pagos</h3>
+                  <p class="card-desc">Tránsito y finanzas, indicadores independientes</p>
                 </div>
               </div>
               <div id="estados-contenedores" class="status-bars">
                 <div class="status-bar-row">
-                  <span class="status-bar-label">Pendiente</span>
+                  <span class="status-bar-label">En proceso / tránsito</span>
                   <div class="status-bar-track">
                     <div
                       class="status-bar-fill status-bar-fill--warning"
@@ -403,7 +403,7 @@
                   <span class="status-bar-value" id="count-entregado">0</span>
                 </div>
                 <div class="status-bar-row">
-                  <span class="status-bar-label">Pagado</span>
+                  <span class="status-bar-label">Pagados (finanzas)</span>
                   <div class="status-bar-track">
                     <div
                       class="status-bar-fill status-bar-fill--primary"
@@ -721,8 +721,10 @@
             <div id="bulk-resultados" hidden>
               <div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">
                 <button type="button" id="bulk-todos" class="btn-secondary">Seleccionar todos</button>
+                <button type="button" id="bulk-pagos-todos" class="btn-secondary">Seleccionar pendientes para pago</button>
                 <button type="button" id="bulk-ninguno" class="btn-secondary">Limpiar selección</button>
               </div>
+              <p class="biomax-bulk-hint">Casilla izquierda: tránsito · Casilla «Pagar»: únicamente saldos pendientes.</p>
               <div id="bulk-lista" style="display:grid;gap:9px;margin:12px 0"></div>
               <label class="form-field"><span class="form-label">Nuevo estado de tránsito</span><select id="bulk-estado" class="form-input"><option value="consolidacion_miami">En Consolidación Miami</option><option value="despachado_miami">Despachado a Almacén Miami</option><option value="transito_managua">Tránsito a Managua</option><option value="recibido_managua">Recibido Almacén Managua</option><option value="entregado">Entregado</option></select></label>
               <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button type="button" id="bulk-aplicar" class="btn-primary" disabled>Actualizar tránsito (0)</button><button type="button" id="bulk-pagos" class="btn-secondary" hidden disabled>Marcar seleccionados como pagados (0)</button></div>
@@ -1590,7 +1592,8 @@
               </svg>
             </button>
           </div>
-          <img id="foto-ampliada" class="photo-large" alt="Foto del bulto" />
+          <div class="biomax-zoom-tools" data-zoom-for="foto-ampliada"><button type="button" data-zoom="out">−</button><button type="button" data-zoom="reset">100%</button><button type="button" data-zoom="in">+</button><a data-zoom="original" target="_blank" rel="noopener noreferrer">Original ↗</a></div>
+          <div class="biomax-photo-viewport"><img id="foto-ampliada" class="photo-large" alt="Foto del bulto" /></div>
         </div>
       </div>
 
@@ -2011,7 +2014,8 @@
 <script src="nicusa-vuelos.js" defer></script>
 <script src="nicusa-reporte-transportador.js" defer></script>
  
-</body>
+<script src="../../core/scripts/biomax-photo-zoom.js" defer></script>
+  </body>
 </html>
 
 
