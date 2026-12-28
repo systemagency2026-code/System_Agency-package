@@ -52,11 +52,11 @@ export function setupManifiestoCarga(supabase) {
     for(const [agencia,items] of groups){
       const peso=items.reduce((n,f)=>n+f.peso,0);pesoTotal+=peso;
       const trackings=new Map();for(const f of items){const k=norm(f.tracking).trim();trackings.set(k,(trackings.get(k)||0)+1);}
-      html+=`<h4>${esc(agencia)} — ${items.length} bultos · ${weight(peso)} lb</h4><div class="table-responsive" style="overflow-x:auto"><table class="data-table" style="width:100%;min-width:650px"><thead><tr><th>#</th><th>Cliente</th><th>Tracking</th><th>Corte</th><th>Peso (lb)</th></tr></thead><tbody>`;
+      html+=`<h4>${esc(agencia)} — ${items.length} ${items.length===1?'bulto':'bultos'} · ${weight(peso)} lb</h4><div class="table-responsive" style="overflow-x:auto"><table class="data-table" style="width:100%;min-width:650px"><thead><tr><th>#</th><th>Cliente</th><th>Tracking</th><th>Corte</th><th>Peso (lb)</th></tr></thead><tbody>`;
       items.forEach((f,i)=>{const repetido=trackings.get(norm(f.tracking).trim())>1;html+=`<tr><td>${i+1}</td><td>${esc(f.cliente)}</td><td>${esc(f.tracking)}${repetido?' ⚠ Repetido':''}</td><td>${esc(f.corte)}</td><td>${weight(f.peso)}</td></tr>`;});
-      html+=`<tr><td colspan="4"><strong>Subtotal ${esc(agencia)} · ${items.length} bultos · ${trackings.size} trackings distintos</strong></td><td><strong>${weight(peso)}</strong></td></tr></tbody></table></div>`;
+      html+=`<tr><td colspan="4"><strong>Subtotal ${esc(agencia)} · ${items.length} ${items.length===1?'bulto':'bultos'} · ${trackings.size} trackings distintos</strong></td><td><strong>${weight(peso)}</strong></td></tr></tbody></table></div>`;
     }
-    html+=`<h3>Total general: ${filas.length} bultos · ${weight(pesoTotal)} lb · ${groups.size} agencias</h3></div>`;
+    html+=`<h3>Total general: ${filas.length} ${filas.length===1?'bulto':'bultos'} · ${weight(pesoTotal)} lb · ${groups.size} agencias</h3></div>`;
     $('mf-resultado').innerHTML=html;
   }
   async function generar(){

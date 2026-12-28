@@ -1831,6 +1831,17 @@
 
       <section id="view-reportes" class="dashboard-view" aria-label="Reportes operativos" hidden>
 
+        <div id="rep-menu" class="stat-card" style="margin-bottom:18px">
+          <h3 class="card-title">Seleccionar reporte</h3>
+          <p class="card-desc">Elegí el reporte que necesitás consultar.</p>
+          <div style="display:grid;gap:10px;margin-top:16px">
+            <button type="button" class="btn-secondary rep-menu-opcion" data-reporte="manifiesto" style="text-align:left;padding:16px">Manifiesto de Carga · USA → Nicaragua →</button>
+            <button type="button" class="btn-secondary rep-menu-opcion" data-reporte="transportador" style="text-align:left;padding:16px">Reporte del transportador · Nicaragua → USA →</button>
+            <button type="button" class="btn-secondary rep-menu-opcion" data-reporte="paquetes" style="text-align:left;padding:16px">Reporte de paquetes por corte →</button>
+          </div>
+        </div>
+        <div id="rep-volver" hidden style="margin-bottom:14px"><button type="button" class="btn-secondary" id="rep-volver-btn">← Volver a reportes</button></div>
+        <div id="rep-panel-manifiesto" hidden>
         <article class="stat-card" id="manifest-card" style="margin-bottom:18px">
           <h3 class="card-title">Manifiesto de Carga · USA → Nicaragua</h3>
           <p class="card-desc">Conciliación por tracking, con subtotales por agencia y peso. Solo lectura.</p>
@@ -1857,6 +1868,8 @@
         </article>
 
         
+        </div>
+        <div id="rep-panel-transportador" hidden>
 <article class="stat-card" style="margin-bottom:18px">
   <h3 class="card-title">Reporte del transportador · NIC → USA</h3>
   <p class="card-desc">
@@ -1920,6 +1933,8 @@
   </div>
 </article>
 
+        </div>
+        <div id="rep-panel-paquetes" hidden>
         <article class="stat-card" style="margin-bottom:18px">
           <h3 class="card-title">Reporte de paquetes por corte</h3>
           <p class="card-desc">Filtrá por palabra clave, agencia y modalidad. Pago por paquete: menos de 20 lb = US$0.20; desde 20 lb = US$1.00.</p>
@@ -1948,6 +1963,7 @@
             <table class="data-table" style="min-width:720px"><thead><tr><th>Agencia</th><th>Corte</th><th>Modalidad</th><th>Menores de 20 lb</th><th>Desde 20 lb</th><th>Total paquetes</th><th>Pago USD</th></tr></thead><tbody id="rep-filas"><tr><td colspan="7">Sin reporte generado.</td></tr></tbody></table>
           </div>
         </article>
+        </div>
       </section>
     </main>
 
