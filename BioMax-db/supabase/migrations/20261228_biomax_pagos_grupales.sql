@@ -56,6 +56,86 @@ DROP TRIGGER IF EXISTS biomax_validar_pago_contenedor ON public.cortes_contenedo
 CREATE TRIGGER biomax_validar_pago_contenedor BEFORE UPDATE ON public.cortes_contenedores
 FOR EACH ROW EXECUTE FUNCTION public.biomax_proteger_pago_contenedor();
 
+
+-- BIO-PAY-001: lectura diferenciada y escritura exclusiva de personal interno.
+-- SuperAdmin y Operador ven todos los bultos; Agencia solo los suyos.
+-- Las agencias no pueden INSERT/UPDATE/DELETE.
+CREATE OR REPLACE FUNCTION public.biomax_es_gestor_bultos()
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.perfiles p
+    WHERE p.id = (SELECT auth.uid()) AND p.activo IS TRUE
+      AND p.rol::text IN ('admin', 'operador')
+  );
+$$;
+REVOKE ALL ON FUNCTION public.biomax_es_gestor_bultos() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.biomax_es_gestor_bultos() TO authenticated;
+
+-- SECURITY DEFINER permite evaluar el perfil sin depender de las RLS de perfiles.
+-- Un agente activo solamente puede leer filas de su propia agencia_id.
+CREATE OR REPLACE FUNCTION public.biomax_puede_ver_bulto(p_agencia_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.perfiles p
+    WHERE p.id = (SELECT auth.uid()) AND p.activo IS TRUE
+      AND (
+        p.rol::text IN ('admin', 'operador')
+        OR (p.rol::text = 'agente' AND p.agencia_id = p_agencia_id)
+      )
+  );
+$$;
+REVOKE ALL ON FUNCTION public.biomax_puede_ver_bulto(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.biomax_puede_ver_bulto(uuid) TO authenticated;
+
+DROP POLICY IF EXISTS "Acceso total bultos admin" ON public.paquetes_bultos;
+DROP POLICY IF EXISTS "Acceso total paquetes" ON public.paquetes_bultos;
+DROP POLICY IF EXISTS "Politica_Acceso_Bultos" ON public.paquetes_bultos;
+DROP POLICY IF EXISTS biomax_bultos_gestores ON public.paquetes_bultos;
+DROP POLICY IF EXISTS biomax_bultos_lectura ON public.paquetes_bultos;
+DROP POLICY IF EXISTS biomax_bultos_insertar ON public.paquetes_bultos;
+DROP POLICY IF EXISTS biomax_bultos_actualizar ON public.paquetes_bultos;
+DROP POLICY IF EXISTS biomax_bultos_eliminar ON public.paquetes_bultos;
+CREATE POLICY biomax_bultos_lectura ON public.paquetes_bultos
+  FOR SELECT TO authenticated
+  USING (public.biomax_puede_ver_bulto(agencia_id));
+CREATE POLICY biomax_bultos_insertar ON public.paquetes_bultos
+  FOR INSERT TO authenticated
+  WITH CHECK ((SELECT public.biomax_es_gestor_bultos()));
+CREATE POLICY biomax_bultos_actualizar ON public.paquetes_bultos
+  FOR UPDATE TO authenticated
+  USING ((SELECT public.biomax_es_gestor_bultos()))
+  WITH CHECK ((SELECT public.biomax_es_gestor_bultos()));
+CREATE POLICY biomax_bultos_eliminar ON public.paquetes_bultos
+  FOR DELETE TO authenticated
+  USING ((SELECT public.biomax_es_gestor_bultos()));
+
+-- Revocar privilegios publicos innecesarios. RLS no protege TRUNCATE.
+REVOKE ALL ON TABLE public.paquetes_bultos FROM PUBLIC, anon;
+REVOKE TRUNCATE, REFERENCES, TRIGGER ON TABLE public.paquetes_bultos FROM authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.paquetes_bultos TO authenticated;
+
+-- Proteccion adicional contra cambios de pagos individuales por Operador.
+CREATE OR REPLACE FUNCTION public.biomax_proteger_costos_bultos()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF NOT public.biomax_es_gestor_bultos() THEN
+    RAISE EXCEPTION 'Solo SuperAdmin y Operador pueden gestionar bultos' USING ERRCODE='42501';
+  END IF;
+  IF TG_OP = 'UPDATE' AND NEW.pagado IS DISTINCT FROM OLD.pagado
+     AND NOT private.es_admin() THEN
+    RAISE EXCEPTION 'Solo SuperAdmin puede modificar el pago de un bulto' USING ERRCODE='42501';
+  END IF;
+  IF TG_OP = 'INSERT' THEN RETURN NEW; END IF;
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.biomax_proteger_costos_bultos() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS biomax_validar_costos_bultos ON public.paquetes_bultos;
+CREATE TRIGGER biomax_validar_costos_bultos
+BEFORE INSERT OR UPDATE OR DELETE ON public.paquetes_bultos
+FOR EACH ROW EXECUTE FUNCTION public.biomax_proteger_costos_bultos();
+
 CREATE OR REPLACE FUNCTION public.biomax_pago_grupal_preview(p_ids integer[])
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE r record;
@@ -102,8 +182,8 @@ BEGIN
   RETURN jsonb_build_object('cantidad',n,'importe_aplicado',importe);
 END;
 $$;
-REVOKE ALL ON FUNCTION public.biomax_pago_grupal_preview(integer[]) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.biomax_pago_grupal_confirmar(integer[]) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.biomax_pago_grupal_preview(integer[]) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.biomax_pago_grupal_confirmar(integer[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.biomax_pago_grupal_preview(integer[]) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.biomax_pago_grupal_confirmar(integer[]) TO authenticated;
 COMMIT;
