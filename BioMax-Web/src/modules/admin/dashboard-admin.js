@@ -1537,10 +1537,13 @@ async function recalcularCostoTotalCorte(corteId) {
     0,
   );
 
-  await supabase
+  const { error: errorRecalculo } = await supabase
     .from("cortes_contenedores")
     .update({ costo_total: total })
     .eq("id", corteId);
+  if (errorRecalculo) {
+    throw new Error("No se pudo actualizar el costo del contenedor: " + errorRecalculo.message);
+  }
 
   if ($("mg-total-corte")) $("mg-total-corte").textContent = formatMoney(total);
   if (corteActualBultos && String(corteActualBultos.id) === String(corteId)) {
