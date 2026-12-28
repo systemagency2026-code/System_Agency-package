@@ -623,6 +623,19 @@
           aria-label="Contenedores y cortes"
           hidden
         >
+          <article class="stat-card" id="cortes-menu">
+            <h3 class="card-title">Seleccionar acción</h3>
+            <p class="card-desc">Elegí la operación que necesitás realizar.</p>
+            <div style="display:grid;gap:12px;margin-top:20px">
+              <button type="button" class="btn-secondary cortes-menu-opcion" data-accion="crear" style="text-align:left;padding:18px">Crear y asignar contenedor →</button>
+              <button type="button" class="btn-secondary cortes-menu-opcion" data-accion="consultar" style="text-align:left;padding:18px">Consultar y administrar contenedores →</button>
+              <button type="button" class="btn-secondary cortes-menu-opcion" data-accion="grupal" style="text-align:left;padding:18px">Acciones grupales de contenedores →</button>
+            </div>
+          </article>
+          <div id="cortes-volver" hidden style="margin-bottom:18px">
+            <button type="button" id="cortes-volver-btn" class="btn-secondary">← Volver a acciones</button>
+          </div>
+          <div id="cortes-panel-crear" hidden>
           <article class="stat-card">
             <h3 class="card-title">Crear nuevo contenedor / corte de envíos</h3>
             <p class="card-desc">
@@ -694,6 +707,8 @@
               </div>
             </form>
           </article>
+          </div>
+          <div id="cortes-panel-grupal" hidden>
           <article class="stat-card" id="bulk-cortes-panel">
             <h3 class="card-title">Acciones grupales de contenedores</h3>
             <p class="card-desc">Filtrá por modalidad y número de corte. Ningún contenedor se selecciona automáticamente.</p>
@@ -713,6 +728,8 @@
               <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button type="button" id="bulk-aplicar" class="btn-primary" disabled>Actualizar tránsito (0)</button><button type="button" id="bulk-pagos" class="btn-secondary" hidden disabled>Pagos grupales: pendiente de protección financiera</button></div>
             </div>
           </article>
+          </div>
+          <div id="cortes-panel-consultar" hidden>
           <article class="stat-card">
             <h3 class="card-title" id="cortes-title">
               Contenedores de todas las agencias
@@ -750,6 +767,7 @@
               </table>
             </div>
           </article>
+          </div>
         </section>
       </div>
 

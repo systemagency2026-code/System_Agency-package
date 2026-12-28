@@ -3354,3 +3354,38 @@ if (document.readyState === 'loading') {
 } else {
   setupMenuReportes();
 }
+
+
+// BIO-CORTES-MENU: menú de acciones; conserva intactos formularios y consultas.
+function setupMenuAccionesCortes() {
+  const vista = document.getElementById('view-cortes');
+  const menu = document.getElementById('cortes-menu');
+  const volver = document.getElementById('cortes-volver');
+  if (!vista || !menu || !volver) return;
+  const paneles = {
+    crear: document.getElementById('cortes-panel-crear'),
+    consultar: document.getElementById('cortes-panel-consultar'),
+    grupal: document.getElementById('cortes-panel-grupal')
+  };
+  function mostrar(accion) {
+    const valido = Object.prototype.hasOwnProperty.call(paneles, accion);
+    menu.hidden = valido;
+    volver.hidden = !valido;
+    Object.entries(paneles).forEach(([nombre, panel]) => {
+      if (panel) panel.hidden = !valido || nombre !== accion;
+    });
+  }
+  vista.querySelectorAll('.cortes-menu-opcion').forEach(boton => {
+    boton.addEventListener('click', () => mostrar(boton.dataset.accion));
+  });
+  document.getElementById('cortes-volver-btn')?.addEventListener('click', () => mostrar(null));
+  document.querySelectorAll('.nav-link[data-target="view-cortes"]').forEach(boton => {
+    boton.addEventListener('click', () => mostrar(null));
+  });
+  mostrar(null);
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', setupMenuAccionesCortes);
+} else {
+  setupMenuAccionesCortes();
+}
