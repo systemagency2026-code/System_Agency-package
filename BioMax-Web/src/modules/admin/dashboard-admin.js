@@ -1124,13 +1124,17 @@ function setupAccionesGrupalesCortes() {
     bulkCortesSeleccionados.clear(); bulkCortesEncontrados = [];
     $("bulk-resultados").hidden = true;
     $("bulk-aplicar").disabled = true;
+    if (pagosBtn) { pagosBtn.disabled = true; pagosBtn.textContent = "Marcar seleccionados como pagados (0)"; }
     $("bulk-aplicar").textContent = "Actualizar tránsito (0)";
     $("bulk-mensaje").textContent = "Buscá el bloque para seleccionar contenedores.";
   };
   tipo.addEventListener("change", limpiar);
   numero.addEventListener("input", limpiar);
+  const pagosBtn = $("bulk-pagos");
+  if (pagosBtn) pagosBtn.hidden = rolUsuario !== "admin";
   const refrescar = () => {
     const n = bulkCortesSeleccionados.size;
+    if (pagosBtn) { pagosBtn.disabled = n === 0; pagosBtn.textContent = `Marcar seleccionados como pagados (${n})`; }
     $("bulk-aplicar").disabled = n === 0;
     $("bulk-aplicar").textContent = `Actualizar tránsito (${n})`;
   };
@@ -1163,6 +1167,31 @@ function setupAccionesGrupalesCortes() {
   const marcar = (valor) => { bulkCortesSeleccionados.clear();lista.querySelectorAll('input[type="checkbox"]').forEach(ch=>{ch.checked=valor;if(valor)bulkCortesSeleccionados.add(ch.dataset.id);});refrescar(); };
   $("bulk-todos").addEventListener("click",()=>marcar(true));
   $("bulk-ninguno").addEventListener("click",()=>marcar(false));
+  if (pagosBtn && rolUsuario === "admin") pagosBtn.addEventListener("click", async () => {
+    if (!bulkCortesSeleccionados.size) return;
+    const ids = [...bulkCortesSeleccionados].map(Number);
+    pagosBtn.disabled = true;
+    try {
+      // La previsualización y la escritura se ejecutan en el servidor bajo verificación de rol.
+      const { data: preview, error: previewError } = await supabase.rpc("biomax_pago_grupal_preview", { p_ids: ids });
+      if (previewError) throw previewError;
+      const resumen = preview || {};
+      const total = Number(resumen.saldo_total || 0);
+      const cantidad = Number(resumen.cantidad || 0);
+      const texto = `${cantidad} contenedor(es) seleccionados. Saldo pendiente total: ${formatMoney(total)}. ` +
+        `Esta operación registrará el saldo restante como pagado y conservará el historial. ¿Confirmás?`;
+      if (!cantidad || cantidad !== ids.length) throw new Error("La selección no coincide con los contenedores disponibles. Volvé a buscar.");
+      if (total <= 0) { await mostrarAlerta("Sin saldo pendiente", "Los contenedores seleccionados ya están pagados."); return; }
+      if (!(await mostrarConfirmacion("Confirmar pago grupal", texto))) return;
+      const { data: resultado, error: pagoError } = await supabase.rpc("biomax_pago_grupal_confirmar", { p_ids: ids });
+      if (pagoError) throw pagoError;
+      await cargarCortesGlobalesAdmin();
+      limpiar();
+      await mostrarAlerta("Pagos registrados", `${resultado?.cantidad || cantidad} contenedor(es) procesados. Importe aplicado: ${formatMoney(resultado?.importe_aplicado || 0)}.`);
+    } catch (e) {
+      await mostrarAlerta("No se registraron los pagos", e.message || String(e));
+    } finally { pagosBtn.disabled = bulkCortesSeleccionados.size === 0; }
+  });
   $("bulk-aplicar").addEventListener("click",async()=>{
     if (!["admin","operador"].includes(rolUsuario) || !bulkCortesSeleccionados.size) return;
     const ids=[...bulkCortesSeleccionados]; const nuevo=$("bulk-estado").value;
@@ -1508,10 +1537,13 @@ async function recalcularCostoTotalCorte(corteId) {
     0,
   );
 
-  await supabase
+  const { error: errorRecalculo } = await supabase
     .from("cortes_contenedores")
     .update({ costo_total: total })
     .eq("id", corteId);
+  if (errorRecalculo) {
+    throw new Error("No se pudo actualizar el costo del contenedor: " + errorRecalculo.message);
+  }
 
   if ($("mg-total-corte")) $("mg-total-corte").textContent = formatMoney(total);
   if (corteActualBultos && String(corteActualBultos.id) === String(corteId)) {
