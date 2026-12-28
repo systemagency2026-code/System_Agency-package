@@ -694,6 +694,25 @@
               </div>
             </form>
           </article>
+          <article class="stat-card" id="bulk-cortes-panel">
+            <h3 class="card-title">Acciones grupales de contenedores</h3>
+            <p class="card-desc">Filtrá por modalidad y número de corte. Ningún contenedor se selecciona automáticamente.</p>
+            <div class="form-grid">
+              <label class="form-field"><span class="form-label">Modalidad</span><select id="bulk-tipo" class="form-input"><option value="">Elegir modalidad</option><option value="aereo">Aéreo</option><option value="mar">Marítimo</option></select></label>
+              <label class="form-field"><span class="form-label">Número de corte</span><input id="bulk-numero" class="form-input" placeholder="Ej. 1223" autocomplete="off"></label>
+              <div class="form-field form-field--action"><button type="button" id="bulk-buscar" class="btn-secondary">Buscar contenedores</button></div>
+            </div>
+            <p id="bulk-mensaje" class="card-desc" aria-live="polite">Seleccioná modalidad y corte para comenzar.</p>
+            <div id="bulk-resultados" hidden>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">
+                <button type="button" id="bulk-todos" class="btn-secondary">Seleccionar todos</button>
+                <button type="button" id="bulk-ninguno" class="btn-secondary">Limpiar selección</button>
+              </div>
+              <div id="bulk-lista" style="display:grid;gap:9px;margin:12px 0"></div>
+              <label class="form-field"><span class="form-label">Nuevo estado de tránsito</span><select id="bulk-estado" class="form-input"><option value="consolidacion_miami">En Consolidación Miami</option><option value="despachado_miami">Despachado a Almacén Miami</option><option value="transito_managua">Tránsito a Managua</option><option value="recibido_managua">Recibido Almacén Managua</option><option value="entregado">Entregado</option></select></label>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button type="button" id="bulk-aplicar" class="btn-primary" disabled>Actualizar tránsito (0)</button><button type="button" id="bulk-pagos" class="btn-secondary" hidden disabled>Pagos grupales: pendiente de protección financiera</button></div>
+            </div>
+          </article>
           <article class="stat-card">
             <h3 class="card-title" id="cortes-title">
               Contenedores de todas las agencias

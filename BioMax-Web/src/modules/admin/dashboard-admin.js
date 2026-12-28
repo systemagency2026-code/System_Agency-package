@@ -1114,6 +1114,73 @@ async function poblarSelectorAgencias() {
   }
 }
 
+// BIO-BULK: operaciones de tránsito; los pagos requieren RPC y permisos financieros seguros.
+let bulkCortesSeleccionados = new Set();
+let bulkCortesEncontrados = [];
+function setupAccionesGrupalesCortes() {
+  const tipo = $("bulk-tipo"), numero = $("bulk-numero"), lista = $("bulk-lista");
+  if (!tipo || !numero || !lista) return;
+  const limpiar = () => {
+    bulkCortesSeleccionados.clear(); bulkCortesEncontrados = [];
+    $("bulk-resultados").hidden = true;
+    $("bulk-aplicar").disabled = true;
+    $("bulk-aplicar").textContent = "Actualizar tránsito (0)";
+    $("bulk-mensaje").textContent = "Buscá el bloque para seleccionar contenedores.";
+  };
+  tipo.addEventListener("change", limpiar);
+  numero.addEventListener("input", limpiar);
+  const refrescar = () => {
+    const n = bulkCortesSeleccionados.size;
+    $("bulk-aplicar").disabled = n === 0;
+    $("bulk-aplicar").textContent = `Actualizar tránsito (${n})`;
+  };
+  $("bulk-buscar").addEventListener("click", async () => {
+    limpiar();
+    if (!["admin", "operador"].includes(rolUsuario)) return;
+    const mod = tipo.value, num = numero.value.trim();
+    if (!mod || !num) { $("bulk-mensaje").textContent = "Indicá modalidad y número de corte."; return; }
+    $("bulk-mensaje").textContent = "Buscando contenedores...";
+    try {
+      const todos = await repLeerTodo("cortes_contenedores", "id,agencia_id,numero_corte,tipo_envio,fecha_corte,estado_envio");
+      const vista = getAgenciaVistaActual();
+      bulkCortesEncontrados = todos.filter(c => String(c.numero_corte).trim() === num && repModalidad(c.tipo_envio) === mod && (!vista || String(c.agencia_id) === String(vista.id)));
+      bulkCortesEncontrados.sort((a,b) => (agenciasCache.find(x=>String(x.id)===String(a.agencia_id))?.nombre||"").localeCompare(agenciasCache.find(x=>String(x.id)===String(b.agencia_id))?.nombre||"", "es"));
+      lista.replaceChildren();
+      for (const c of bulkCortesEncontrados) {
+        const ag = agenciasCache.find(a=>String(a.id)===String(c.agencia_id));
+        const label = document.createElement("label");
+        label.style.cssText = "display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #ddd;border-radius:8px";
+        const check = document.createElement("input"); check.type="checkbox"; check.dataset.id=String(c.id);
+        check.addEventListener("change",()=>{if(check.checked)bulkCortesSeleccionados.add(String(c.id));else bulkCortesSeleccionados.delete(String(c.id));refrescar();});
+        const info=document.createElement("span");
+        info.textContent=`${ag?.nombre || "Agencia sin nombre"} · ${c.fecha_corte || "Sin fecha"} · ${textoEstadoEnvio(c.estado_envio)}`;
+        label.append(check,info);lista.append(label);
+      }
+      $("bulk-resultados").hidden = bulkCortesEncontrados.length===0;
+      $("bulk-mensaje").textContent = `${bulkCortesEncontrados.length} contenedor(es) encontrado(s). Ninguno seleccionado.`;
+    } catch(e) { $("bulk-mensaje").textContent = "Error al consultar: " + e.message; }
+  });
+  const marcar = (valor) => { bulkCortesSeleccionados.clear();lista.querySelectorAll('input[type="checkbox"]').forEach(ch=>{ch.checked=valor;if(valor)bulkCortesSeleccionados.add(ch.dataset.id);});refrescar(); };
+  $("bulk-todos").addEventListener("click",()=>marcar(true));
+  $("bulk-ninguno").addEventListener("click",()=>marcar(false));
+  $("bulk-aplicar").addEventListener("click",async()=>{
+    if (!["admin","operador"].includes(rolUsuario) || !bulkCortesSeleccionados.size) return;
+    const ids=[...bulkCortesSeleccionados]; const nuevo=$("bulk-estado").value;
+    const ok=await mostrarConfirmacion("Confirmar cambio grupal",`¿Actualizar ${ids.length} contenedor(es) al estado «${textoEstadoEnvio(nuevo)}»?`);
+    if(!ok)return;
+    const btn=$("bulk-aplicar");btn.disabled=true;
+    let exitos=0;const fallidos=[];
+    for(const id of ids){
+      const {data,error}=await supabase.from("cortes_contenedores").update({estado_envio:nuevo}).eq("id",id).select("id,estado_envio").maybeSingle();
+      if(error || !data || data.estado_envio!==nuevo) fallidos.push(id);else exitos++;
+    }
+    await cargarCortesGlobalesAdmin();
+    $("bulk-mensaje").textContent=`${exitos} actualizado(s). ${fallidos.length} fallido(s).`;
+    marcar(false);
+    await mostrarAlerta("Resultado de operación grupal",`${exitos} contenedor(es) actualizado(s). ${fallidos.length ? "No se pudieron actualizar los ID: "+fallidos.join(", ") : "Sin errores."}`);
+  });
+}
+
 async function cargarCortesGlobalesAdmin() {
   const tbody = $("tabla-admin-cortes-body");
   if (!tbody) return;
@@ -3218,6 +3285,7 @@ async function initAdminDashboard() {
   setupReportesOperativos();
   setupManifiestoCarga(supabase);
   setupFiltrosCortes();
+  setupAccionesGrupalesCortes();
   setupLiquidacion();
   if (ctx.rol === "admin") setupGestionClientes();
   if(ctx.rol === "admin") liqCargarHistorial();
