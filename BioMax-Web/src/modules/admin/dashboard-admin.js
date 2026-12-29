@@ -464,7 +464,7 @@ async function cargarDashboardResumen() {
         .from("solicitudes_afiliacion")
         .select("id", { count: "exact" })
         .eq("estado", "pendiente"),
-      supabase.from("cortes_contenedores").select("*"),
+      repLeerTodo("cortes_contenedores", "id,agencia_id,tipo_envio,numero_corte,estado,estado_envio,costo_total,total_pagado,fecha_corte,created_at,creada_en" ).then(data => ({ data, error: null })).catch(error => ({ data: null, error })),
       supabase
         .from("solicitudes_sucursal")
         .select("*", { count: "exact", head: true })
@@ -622,7 +622,7 @@ function renderChartIngresos(labels, values) {
       labels,
       datasets: [
         {
-          label: "Ingresos ($)",
+          label: "Costo generado ($)",
           data: values,
           borderColor: "#1e293b",
           backgroundColor: "rgba(30, 41, 59, 0.08)",
@@ -701,38 +701,26 @@ function renderRankingAgencias(porAgencia) {
   });
 }
 
+function biomaxPagado(c) {
+  const costo = Number(c.costo_total);
+  const pagado = Number(c.total_pagado);
+  return Number.isFinite(costo) && Number.isFinite(pagado) && costo >= 0 && pagado >= costo - 0.005;
+}
 function renderEstadosContenedores(cortes) {
-  const counts = {
-    pendiente: 0,
-    recibido: 0,
-    entregado: 0,
-    pagado: 0,
-  };
-
-  (cortes || []).forEach((c) => {
-    const e = (c.estado || "Pendiente").toLowerCase();
-    if (e === "recibido") counts.recibido++;
-    else if (e === "entregado") counts.entregado++;
-    else if (e === "pagado" || e === "cerrado") counts.pagado++;
+  const counts = { pendiente: 0, recibido: 0, entregado: 0, pagado: 0 };
+  for (const c of cortes || []) {
+    const estado = String(c.estado_envio || "consolidacion_miami").trim().toLowerCase();
+    if (estado === "entregado") counts.entregado++;
+    else if (["recibido", "recibido_managua", "recepcionado_nicaragua", "recibido_nicaragua", "en_nicaragua"].includes(estado)) counts.recibido++;
     else counts.pendiente++;
-  });
-
-  const total = Math.max(
-    1,
-    counts.pendiente + counts.recibido + counts.entregado + counts.pagado,
-  );
-
-  const setBar = (key, n) => {
-    const bar = $(`bar-${key}`);
-    const cnt = $(`count-${key}`);
+    if (biomaxPagado(c)) counts.pagado++;
+  }
+  const total = Math.max(1, (cortes || []).length);
+  for (const [key, n] of Object.entries(counts)) {
+    const bar = $(`bar-${key}`), cnt = $(`count-${key}`);
     if (cnt) cnt.textContent = String(n);
-    if (bar) bar.style.width = `${Math.round((n / total) * 100)}%`;
-  };
-
-  setBar("pendiente", counts.pendiente);
-  setBar("recibido", counts.recibido);
-  setBar("entregado", counts.entregado);
-  setBar("pagado", counts.pagado);
+    if (bar) bar.style.width = `${Math.round(n / total * 100)}%`;
+  }
 }
 
 function renderActividadReciente(cortes) {
@@ -1116,15 +1104,17 @@ async function poblarSelectorAgencias() {
 
 // BIO-BULK: operaciones de tránsito; los pagos requieren RPC y permisos financieros seguros.
 let bulkCortesSeleccionados = new Set();
+let bulkPagosSeleccionados = new Set();
 let bulkCortesEncontrados = [];
 function setupAccionesGrupalesCortes() {
   const tipo = $("bulk-tipo"), numero = $("bulk-numero"), lista = $("bulk-lista");
   if (!tipo || !numero || !lista) return;
   const limpiar = () => {
-    bulkCortesSeleccionados.clear(); bulkCortesEncontrados = [];
+    bulkCortesSeleccionados.clear(); bulkPagosSeleccionados.clear(); bulkCortesEncontrados = [];
     $("bulk-resultados").hidden = true;
     $("bulk-aplicar").disabled = true;
     if (pagosBtn) { pagosBtn.disabled = true; pagosBtn.textContent = "Marcar seleccionados como pagados (0)"; }
+    lista.replaceChildren();
     $("bulk-aplicar").textContent = "Actualizar tránsito (0)";
     $("bulk-mensaje").textContent = "Buscá el bloque para seleccionar contenedores.";
   };
@@ -1132,9 +1122,10 @@ function setupAccionesGrupalesCortes() {
   numero.addEventListener("input", limpiar);
   const pagosBtn = $("bulk-pagos");
   if (pagosBtn) pagosBtn.hidden = rolUsuario !== "admin";
+  if ($("bulk-pagos-todos")) $("bulk-pagos-todos").hidden = rolUsuario !== "admin";
   const refrescar = () => {
     const n = bulkCortesSeleccionados.size;
-    if (pagosBtn) { pagosBtn.disabled = n === 0; pagosBtn.textContent = `Marcar seleccionados como pagados (${n})`; }
+    if (pagosBtn) { const np = bulkPagosSeleccionados.size; pagosBtn.disabled = np === 0; pagosBtn.textContent = `Marcar seleccionados como pagados (${np})`; }
     $("bulk-aplicar").disabled = n === 0;
     $("bulk-aplicar").textContent = `Actualizar tránsito (${n})`;
   };
@@ -1145,20 +1136,33 @@ function setupAccionesGrupalesCortes() {
     if (!mod || !num) { $("bulk-mensaje").textContent = "Indicá modalidad y número de corte."; return; }
     $("bulk-mensaje").textContent = "Buscando contenedores...";
     try {
-      const todos = await repLeerTodo("cortes_contenedores", "id,agencia_id,numero_corte,tipo_envio,fecha_corte,estado_envio");
+      const todos = await repLeerTodo("cortes_contenedores", "id,agencia_id,numero_corte,tipo_envio,fecha_corte,estado_envio,costo_total,total_pagado");
       const vista = getAgenciaVistaActual();
       bulkCortesEncontrados = todos.filter(c => String(c.numero_corte).trim() === num && repModalidad(c.tipo_envio) === mod && (!vista || String(c.agencia_id) === String(vista.id)));
       bulkCortesEncontrados.sort((a,b) => (agenciasCache.find(x=>String(x.id)===String(a.agencia_id))?.nombre||"").localeCompare(agenciasCache.find(x=>String(x.id)===String(b.agencia_id))?.nombre||"", "es"));
       lista.replaceChildren();
       for (const c of bulkCortesEncontrados) {
         const ag = agenciasCache.find(a=>String(a.id)===String(c.agencia_id));
-        const label = document.createElement("label");
-        label.style.cssText = "display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #ddd;border-radius:8px";
+        const label = document.createElement("div");
+        label.className = "biomax-bulk-item";
         const check = document.createElement("input"); check.type="checkbox"; check.dataset.id=String(c.id);
+        check.setAttribute("aria-label", "Seleccionar tránsito de " + (ag?.nombre || "agencia"));
         check.addEventListener("change",()=>{if(check.checked)bulkCortesSeleccionados.add(String(c.id));else bulkCortesSeleccionados.delete(String(c.id));refrescar();});
-        const info=document.createElement("span");
+        const info=document.createElement("span"); info.className="biomax-bulk-name";
         info.textContent=`${ag?.nombre || "Agencia sin nombre"} · ${c.fecha_corte || "Sin fecha"} · ${textoEstadoEnvio(c.estado_envio)}`;
-        label.append(check,info);lista.append(label);
+        const pago = document.createElement("span");
+        const pagado = biomaxPagado(c);
+        pago.className = "biomax-payment-badge " + (pagado ? "is-paid" : "is-pending");
+        pago.textContent = pagado ? "✓ Pagado" : `Pendiente · ${formatMoney(Math.max(0, Number(c.costo_total || 0)-Number(c.total_pagado || 0)))}`;
+        label.append(check, info, pago);
+        if (rolUsuario === "admin" && !pagado) {
+          const pagoLabel = document.createElement("label"); pagoLabel.className="biomax-pay-select";
+          const pagoCheck = document.createElement("input"); pagoCheck.type="checkbox"; pagoCheck.dataset.pagoId=String(c.id);
+          pagoCheck.setAttribute("aria-label", "Seleccionar pago de " + (ag?.nombre || "agencia"));
+          pagoCheck.addEventListener("change",()=>{if(pagoCheck.checked)bulkPagosSeleccionados.add(String(c.id));else bulkPagosSeleccionados.delete(String(c.id));refrescar();});
+          pagoLabel.append(pagoCheck, document.createTextNode(" Pagar")); label.append(pagoLabel);
+        }
+        lista.append(label);
       }
       $("bulk-resultados").hidden = bulkCortesEncontrados.length===0;
       $("bulk-mensaje").textContent = `${bulkCortesEncontrados.length} contenedor(es) encontrado(s). Ninguno seleccionado.`;
@@ -1166,10 +1170,16 @@ function setupAccionesGrupalesCortes() {
   });
   const marcar = (valor) => { bulkCortesSeleccionados.clear();lista.querySelectorAll('input[type="checkbox"]').forEach(ch=>{ch.checked=valor;if(valor)bulkCortesSeleccionados.add(ch.dataset.id);});refrescar(); };
   $("bulk-todos").addEventListener("click",()=>marcar(true));
-  $("bulk-ninguno").addEventListener("click",()=>marcar(false));
+  $("bulk-ninguno").addEventListener("click",()=>{marcar(false); bulkPagosSeleccionados.clear(); lista.querySelectorAll("input[data-pago-id]").forEach(ch => ch.checked = false); refrescar();});
+  const seleccionarPagos = $("bulk-pagos-todos");
+  if (seleccionarPagos) seleccionarPagos.addEventListener("click", () => {
+    bulkPagosSeleccionados.clear();
+    lista.querySelectorAll("input[data-pago-id]").forEach(ch => {ch.checked=true;bulkPagosSeleccionados.add(ch.dataset.pagoId);});
+    refrescar();
+  });
   if (pagosBtn && rolUsuario === "admin") pagosBtn.addEventListener("click", async () => {
-    if (!bulkCortesSeleccionados.size) return;
-    const ids = [...bulkCortesSeleccionados].map(Number);
+    if (!bulkPagosSeleccionados.size) return;
+    const ids = [...bulkPagosSeleccionados].map(Number);
     pagosBtn.disabled = true;
     try {
       // La previsualización y la escritura se ejecutan en el servidor bajo verificación de rol.
@@ -1187,10 +1197,12 @@ function setupAccionesGrupalesCortes() {
       if (pagoError) throw pagoError;
       await cargarCortesGlobalesAdmin();
       limpiar();
+      $("bulk-buscar").click();
+      await cargarDashboardResumen();
       await mostrarAlerta("Pagos registrados", `${resultado?.cantidad || cantidad} contenedor(es) procesados. Importe aplicado: ${formatMoney(resultado?.importe_aplicado || 0)}.`);
     } catch (e) {
       await mostrarAlerta("No se registraron los pagos", e.message || String(e));
-    } finally { pagosBtn.disabled = bulkCortesSeleccionados.size === 0; }
+    } finally { refrescar(); }
   });
   $("bulk-aplicar").addEventListener("click",async()=>{
     if (!["admin","operador"].includes(rolUsuario) || !bulkCortesSeleccionados.size) return;
