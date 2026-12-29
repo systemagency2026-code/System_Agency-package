@@ -4,7 +4,8 @@
     const img = document.getElementById(toolbar.dataset.zoomFor);
     if (!img) continue;
     let scale = 1, startDistance = 0, startScale = 1;
-    const update = () => { img.style.transformOrigin = "center center"; img.style.transform = `scale(${scale})`; };
+    const indicator = toolbar.querySelector('[data-zoom="reset"]');
+    const update = () => { if (indicator) indicator.textContent = `${Math.round(scale * 100)}%`; img.style.transformOrigin = "center center"; img.style.transform = `scale(${scale})`; };
     const reset = () => { scale = 1; update(); };
     const link = toolbar.querySelector('[data-zoom="original"]');
     const refreshLink = () => { if (link) link.href = img.currentSrc || img.src; reset(); };
