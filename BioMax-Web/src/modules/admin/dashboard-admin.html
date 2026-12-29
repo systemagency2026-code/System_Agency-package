@@ -2015,7 +2015,61 @@
 <script src="nicusa-reporte-transportador.js" defer></script>
  
 <script src="../../core/scripts/biomax-photo-zoom.js" defer></script>
-  </body>
+  
+<script>
+/* Menú móvil BioMax: se activa solo en pantallas pequeñas. */
+(() => {
+  const sidebar = document.querySelector('.sidebar');
+  const nav = sidebar?.querySelector('.sidebar-nav');
+  if (!sidebar || !nav) return;
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'biomax-mobile-menu-button';
+  trigger.setAttribute('aria-label', 'Abrir menú de navegación');
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.setAttribute('aria-controls', 'biomax-mobile-navigation');
+  trigger.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menú</span>';
+  nav.id = 'biomax-mobile-navigation';
+  const heading = document.createElement('div');
+  heading.className = 'biomax-mobile-menu-heading';
+  heading.innerHTML = '<span>Menú de BioMax</span><button class="biomax-mobile-menu-close" type="button" aria-label="Cerrar menú">×</button>';
+  nav.prepend(heading);
+  const backdrop = document.createElement('div');
+  backdrop.className = 'biomax-mobile-menu-backdrop';
+  backdrop.setAttribute('aria-hidden', 'true');
+  sidebar.insertBefore(backdrop, nav);
+  const brand = sidebar.querySelector('.sidebar-brand');
+  if (brand) brand.insertAdjacentElement('afterend', trigger);
+  else sidebar.insertBefore(trigger, backdrop);
+  const isMobile = () => window.matchMedia('(max-width: 56rem)').matches;
+  const close = (restoreFocus = false) => {
+    const wasOpen = document.body.classList.contains('biomax-mobile-menu-open');
+    document.body.classList.remove('biomax-mobile-menu-open');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('aria-label', 'Abrir menú de navegación');
+    if (restoreFocus && wasOpen && isMobile()) trigger.focus();
+  };
+  const open = () => {
+    if (!isMobile()) return;
+    document.body.classList.add('biomax-mobile-menu-open');
+    trigger.setAttribute('aria-expanded', 'true');
+    trigger.setAttribute('aria-label', 'Cerrar menú de navegación');
+    heading.querySelector('button').focus();
+  };
+  trigger.addEventListener('click', () => document.body.classList.contains('biomax-mobile-menu-open') ? close(true) : open());
+  heading.querySelector('button').addEventListener('click', () => close(true));
+  backdrop.addEventListener('click', () => close(true));
+  nav.addEventListener('click', (event) => {
+    if (event.target.closest('a.nav-link')) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && document.body.classList.contains('biomax-mobile-menu-open')) close(true);
+  });
+  window.addEventListener('resize', () => { if (!isMobile()) close(); });
+})();
+</script>
+
+</body>
 </html>
 
 
